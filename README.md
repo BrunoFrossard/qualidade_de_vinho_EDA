@@ -1,58 +1,69 @@
-# Wine Quality Classification
+# Wine Quality Classification — Red Wine (UCI)
 
-A machine learning study that predicts wine quality from physicochemical properties. It started as a classroom exercise and I extended it into a fuller analysis — comparing several classifiers, handling the class imbalance in the dataset, and interpreting which chemical features actually drive quality scores.
+A binary classification study on the UCI Wine Quality (red) dataset: predicting whether a wine scores 6 or above from its physicochemical properties alone, with no human taster involved.
 
-## The problem
-
-Wine quality is normally assessed by human tasters: slow, expensive and subjective. The question here is whether measurable physicochemical properties — acidity, residual sugar, alcohol, sulphates and so on — carry enough signal to predict a quality rating without a taster.
-
-The interesting difficulty isn't the model. It's the data: quality scores cluster heavily around the middle values, so a classifier that ignores the rare excellent and poor wines can still post a high accuracy while being useless for the only cases anyone cares about.
+This started as a graded university assignment — a notebook seeded with deliberate bugs and gaps to diagnose and fix, covering the full pipeline from loading to ROC-AUC.
 
 ## Dataset
 
-[UCI Wine Quality dataset / <substitua pela fonte real>] — [N] samples, [N] physicochemical features, quality rated [escala].
+[UCI Wine Quality — red](https://archive.ics.uci.edu/ml/datasets/wine+quality) · 1,599 samples × 12 columns, 11 physicochemical features, quality scored 0–10.
 
-## Approach
+## Pipeline
 
-1. **Exploratory analysis** — feature distributions, correlation with the target, and the extent of the class imbalance.
-2. **Preprocessing** — [tratamento de outliers / normalização / técnica de balanceamento usada].
-3. **Modelling** — trained and compared [modelos usados, ex.: Logistic Regression, Random Forest, Gradient Boosting].
-4. **Evaluation** — [métricas usadas]. Accuracy alone is misleading on this dataset, so the comparison focuses on [métrica escolhida] per class.
-5. **Interpretation** — feature importance to identify which properties most influence the prediction.
+**Cleaning.** 240 duplicate rows removed (1,599 → 1,359). Outliers in `total sulfur dioxide` removed by the IQR rule (Q1 = 22.0, Q3 = 63.0, bounds −39.5 / 124.5), dropping 45 samples → **1,314 remaining**.
+
+**Target.** Quality binarised at ≥ 6: 712 good vs 602 low, i.e. **54.2% positive** — close to balanced, which matters for how the results should be read.
+
+**Split.** 80/20 stratified (1,051 train / 263 test), class proportion preserved at 54.1% / 54.4%.
+
+**Model.** Logistic Regression (`max_iter=1000`) on standardised features.
 
 ## Results
 
-| Model | [Métrica] | [Métrica] |
-|---|---|---|
-| [modelo] | [valor] | [valor] |
-| [modelo] | [valor] | [valor] |
+| Metric | Value |
+|---|---|
+| Accuracy | 0.71 |
+| F1 (macro) | 0.707 |
+| ROC-AUC | 0.765 |
 
-**Main takeaway:** [o achado principal — ex.: alcohol e volatile acidity dominam a previsão; o ganho real veio do balanceamento, não da troca de modelo].
+| Class | Precision | Recall | F1 | Support |
+|---|---|---|---|---|
+| Low quality | 0.70 | 0.65 | 0.67 | 120 |
+| Good quality | 0.72 | 0.76 | 0.74 | 143 |
 
-## How I used Claude
+**Reading the numbers.** Accuracy of 0.71 against a 54% majority class is a real but modest gain over always guessing "good". The asymmetry is more interesting than the headline: recall on low-quality wines is 0.65, so roughly a third of bad wines get waved through as good. For a screening use case that is the expensive error, and it is invisible if you only look at accuracy.
 
-The original classroom version was a single notebook: load the data, fit one model, print the accuracy. I used Claude to push it past that.
+ROC-AUC of 0.765 says the model ranks wines better than it labels them — the ordering carries more signal than the default 0.5 threshold extracts.
 
-Where it actually helped:
+## What the assignment was really about
 
-- **Challenging the evaluation.** My first version reported accuracy on an imbalanced dataset. Claude pushed back on that framing and walked me through why per-class metrics tell a different story here — which changed the conclusion of the project, not just its presentation.
-- **Widening the model comparison.** Instead of settling on the first classifier that worked, I worked through the trade-offs between [modelos] and why one suits this data shape better.
-- **Reviewing the code.** Catching leakage between train and test preprocessing, and tightening the notebook structure so it reads as an argument rather than a sequence of cells.
+The three seeded bugs were all conceptual rather than syntactic — code that runs fine and produces a wrong answer:
 
-What I took from it: the model was never the hard part. Framing the problem correctly was, and that's where an LLM is most useful — as something that questions your setup, not something that writes your code.
+- **Outlier filtering** written with a condition that kept the outliers instead of removing them.
+- **Scaler fitted before the train/test split**, leaking test-set statistics into preprocessing.
+- **ROC-AUC computed from hard labels** instead of predicted probabilities, which collapses the ROC curve to a single point and makes the metric meaningless.
+
+The exploratory analysis backs the two strongest predictors: `alcohol` correlates positively with quality, `volatile acidity` negatively.
+
+## Known issues / next steps
+
+- The scaler is still fitted on the full feature matrix before splitting. Correct order: split → `fit_transform` on train → `transform` on test.
+- Single hold-out split; k-fold cross-validation would give a more stable estimate on 1,314 samples.
+- Only one classifier. Tree ensembles are the obvious comparison, since several features interact non-linearly.
+- Threshold fixed at 0.5. Given the recall gap on low-quality wines, tuning it against the ROC curve is the cheapest available improvement.
 
 ## Running it
 
 ```bash
-git clone https://github.com/BrunoFrossard/[repo].git
-cd [repo]
-pip install -r requirements.txt
-jupyter notebook [notebook].ipynb
+git clone https://github.com/BrunoFrossard/qualidade_de_vinho_EDA.git
+cd qualidade_de_vinho_EDA
+pip install pandas numpy scikit-learn matplotlib seaborn jupyter
+jupyter notebook atividade_qualidade_vinho.ipynb
 ```
 
 ## Stack
 
-Python · pandas · scikit-learn · matplotlib / seaborn · Jupyter Notebook
+Python · pandas · scikit-learn · matplotlib · seaborn · Jupyter
 
 ---
 
